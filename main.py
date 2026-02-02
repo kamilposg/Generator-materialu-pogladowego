@@ -1,5 +1,6 @@
 import sys
 import os
+
 from docx import Document
 from docx.shared import Inches, Pt
 from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
@@ -10,12 +11,11 @@ from PyQt6.QtWidgets import (
     QMessageBox, QVBoxLayout, QHBoxLayout, QCheckBox,
     QRadioButton, QGroupBox, QApplication
 )
-from PyQt6.QtCore import Qt
 
+from PyQt6.QtCore import Qt
 
 def cm_to_inches(cm):
     return cm / 2.54
-
 
 def save_document(doc, file_number, split_documents, output_dir):
     name = (
@@ -70,49 +70,65 @@ def create_documents_with_images(
 
     for img in images:
         path = os.path.join(directory, img)
+        try:
+            if use_table:
+                if per_doc >= len(table.rows):
+                    table.add_row()
 
-        if use_table:
-            if per_doc >= len(table.rows):
-                table.add_row()
+                cell = table.rows[per_doc].cells[0]
+                run = cell.paragraphs[0].add_run()
+                run.add_picture(
+                    path,
+                    width=Inches(cm_to_inches(image_width_cm)),
+                    height=Inches(cm_to_inches(image_height_cm))
+                )
+            else:
+                doc.add_picture(
+                    path,
+                    width=Inches(cm_to_inches(image_width_cm)),
+                    height=Inches(cm_to_inches(image_height_cm))
+                )
 
-            cell = table.rows[per_doc].cells[0]
-            run = cell.paragraphs[0].add_run()
-            run.add_picture(
-                path,
-                width=Inches(cm_to_inches(image_width_cm)),
-                height=Inches(cm_to_inches(image_height_cm))
-            )
-        else:
-            doc.add_picture(
-                path,
-                width=Inches(cm_to_inches(image_width_cm)),
-                height=Inches(cm_to_inches(image_height_cm))
-            )
+            if numbering:
+                caption = f"{caption_text} {total + 1}" if caption_text else str(total + 1)
+                para = (
+                    cell.add_paragraph(caption)
+                    if use_table else doc.add_paragraph(caption)
+                )
+                para.alignment = WD_PARAGRAPH_ALIGNMENT.LEFT
+                r = para.runs[0]
+                r.font.name = "Times New Roman"
+                r.font.size = Pt(12)
+                r.bold = True
 
-        if numbering:
-            caption = f"{caption_text} {total + 1}" if caption_text else str(total + 1)
-            para = (
-                cell.add_paragraph(caption)
-                if use_table else doc.add_paragraph(caption)
-            )
-            para.alignment = WD_PARAGRAPH_ALIGNMENT.LEFT
-            r = para.runs[0]
-            r.font.name = "Times New Roman"
-            r.font.size = Pt(12)
-            r.bold = True
+            total += 1
+            per_doc += 1
 
-        total += 1
-        per_doc += 1
+            if split_documents and per_doc >= max_images_per_doc:
+                save_document(doc, file_number, split_documents, output_dir)
+                file_number += 1
+                doc = new_document()
+                table = doc.add_table(rows=1, cols=2) if use_table else None
+                per_doc = 0
 
-        if split_documents and per_doc >= max_images_per_doc:
-            save_document(doc, file_number, split_documents, output_dir)
-            file_number += 1
-            doc = new_document()
-            table = doc.add_table(rows=1, cols=2) if use_table else None
-            per_doc = 0
+        except Exception:
+                msg = QMessageBox()
+                msg.setIcon(QMessageBox.Icon.Warning)
+                msg.setWindowTitle("Nieobsługiwany obraz")
+                msg.setText(f"Nie można wstawić obrazka:\n{img}\nFormat nieobsługiwany lub plik uszkodzony.")
+                msg.setInformativeText("Czy chcesz kontynuować bez tego obrazka, czy przerwać generowanie?")
+                msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+                msg.button(QMessageBox.StandardButton.Yes).setText("Kontynuuj")
+                msg.button(QMessageBox.StandardButton.No).setText("Przerwij")
 
+                choice = msg.exec()
+
+                if choice == QMessageBox.StandardButton.Yes:
+                    continue
+                else:
+                    raise RuntimeError(f"Generowanie przerwane przez użytkownika przy obrazku: {img}")
+        
     save_document(doc, file_number, split_documents, output_dir)
-
 
 
 class MainWindow(QWidget):
