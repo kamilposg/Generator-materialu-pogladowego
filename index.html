@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Generator Dokumentów</title>
+    <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+    <script>
+        if (typeof QWebChannel === 'undefined') {
+            document.write('<script src="qwebchannel.js"><\/script>');
+        }
+    </script>
+    <style>
+        :root {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --border: #d1d5db;
+            --text: #1f2937;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text);
+            margin: 0;
+            padding: 16px;
+            display: flex;
+            height: 100vh;
+            box-sizing: border-box;
+            gap: 18px;
+            overflow: hidden;
+        }
+        .sidebar {
+            width: 470px;
+            min-width: 430px;
+            background: var(--card-bg);
+            border-radius: 10px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 16px;
+            box-sizing: border-box;
+            gap: 12px;
+        }
+        .preview-pane {
+            flex: 1;
+            background: #e5e7eb;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 52px 20px 20px 20px;
+            box-sizing: border-box;
+            position: relative;
+            overflow: auto;
+            gap: 24px;
+        }
+        fieldset {
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 10px 12px;
+            margin: 0;
+            background: #ffffff;
+        }
+        legend {
+            font-weight: 600;
+            font-size: 0.88rem;
+            color: var(--primary);
+            padding: 0 6px;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+        .form-group:last-child {
+            margin-bottom: 0;
+        }
+        .form-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        label {
+            font-size: 0.84rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        input[type="text"], input[type="number"], select {
+            padding: 6px 10px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            font-size: 0.88rem;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        input:disabled, select:disabled {
+            background-color: #f3f4f6;
+            color: #9ca3af;
+        }
+        button {
+            padding: 6px 12px;
+            border: none;
+            background: #e2e8f0;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.84rem;
+            white-space: nowrap;
+            transition: background 0.15s;
+        }
+        button:hover:not(:disabled) { background: #cbd5e1; }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-toggle {
+            background: #eff6ff;
+            color: var(--primary);
+            border: 1px solid #bfdbfe;
+            padding: 7px 12px;
+        }
+        .btn-toggle.active {
+            background: var(--primary);
+            color: #ffffff;
+            border-color: var(--primary);
+        }
+        .btn-ratio {
+            background: #f0fdf4;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+        }
+        .btn-ratio.active {
+            background: #16a34a;
+            color: #ffffff;
+            border-color: #16a34a;
+        }
+        .btn-generate {
+            background-color: #22c55e;
+            color: white;
+            padding: 12px;
+            font-size: 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            border: none;
+            font-weight: bold;
+            width: 100%;
+            margin-top: 4px;
+        }
+        .btn-generate:hover { background-color: #16a34a; }
+        .sub-panel {
+            margin-top: 8px;
+            padding: 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .hidden { display: none !important; }
+        .hint-text {
+            font-size: 0.78rem;
+            color: #64748b;
+        }
+
+        /* Pasek tytułu podglądu */
+        .preview-toolbar {
+            position: fixed;
+            top: 24px;
+            right: 36px;
+            font-weight: bold;
+            font-size: 0.84rem;
+            color: #374151;
+            background: rgba(255,255,255,0.95);
+            padding: 6px 14px;
+            border-radius: 6px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        /* Podgląd strony A4 */
+        .pages-wrapper {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 24px;
+            width: 100%;
+        }
+        .page-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+        .page-label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #4b5563;
+        }
+        .a4-page {
+            width: 210mm;
+            height: 297mm;
+            background: white;
+            box-shadow: 0 10px 20px -3px rgba(0,0,0,0.2);
+            box-sizing: border-box;
+            position: relative;
+            zoom: 0.56;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+        .a4-header {
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 11pt;
+            text-align: center;
+            color: #111827;
+            min-height: 18pt;
+            padding-bottom: 6px;
+            border-bottom: 1px dotted #e5e7eb;
+        }
+        .a4-body {
+            flex: 1;
+            width: 100%;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            overflow: hidden;
+            padding: 6px 0;
+        }
+        .a4-footer {
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 11pt;
+            color: #111827;
+            min-height: 18pt;
+            padding-top: 6px;
+            border-top: 1px dotted #e5e7eb;
+        }
+        .mock-image-box {
+            background: #f1f5f9;
+            border: 2px dashed #94a3b8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #475569;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-sizing: border-box;
+            max-width: 100%;
+            overflow: hidden;
+            text-align: center;
+        }
+        .mock-caption {
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 12pt;
+            font-weight: bold;
+            color: #000;
+            margin: 4px 0 10px 0;
+        }
+        /* Tabela - obramowanie sterowane klasą .bordered */
+        .mock-table {
+            display: table;
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            border: none;
+        }
+        .mock-table.bordered {
+            border: 1px solid #808080;
+        }
+        .mock-row {
+            display: table-row;
+        }
+        .mock-cell {
+            display: table-cell;
+            vertical-align: top;
+            padding: 4px;
+            border: none;
+            overflow: hidden;
+        }
+        .mock-table.bordered .mock-cell {
+            border: 1px solid #808080;
+        }
+        .mock-cell-placeholder {
+            background: repeating-linear-gradient(
+                45deg,
+                #fafafa,
+                #fafafa 6px,
+                #f3f4f6 6px,
+                #f3f4f6 12px
+            );
+            height: 100%;
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #9ca3af;
+            font-size: 0.78rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <fieldset>
+            <legend>Foldery</legend>
+            <div class="form-group">
+                <label>Folder źródłowy:</label>
+                <div class="form-row">
+                    <input type="text" id="input_dir">
+                    <button type="button" onclick="browseInput()">Wybierz</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Folder docelowy:</label>
+                <div class="form-row">
+                    <input type="text" id="output_dir">
+                    <button type="button" onclick="browseOutput()">Wybierz</button>
+                </div>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Rozmiar zdjęcia w dokumencie</legend>
+            <div class="form-row">
+                <div class="form-group" style="flex:1;">
+                    <label>Szerokość (cm):</label>
+                    <input type="number" id="width" value="18" step="0.01" min="0.5" oninput="onWidthInput()">
+                </div>
+                <div class="form-group" style="flex:1;">
+                    <label>Wysokość (cm):</label>
+                    <input type="number" id="height" value="10.13" step="0.01" min="0.5" oninput="onHeightInput()">
+                </div>
+            </div>
+            <div class="form-row" style="margin-top: 6px;">
+                <button type="button" id="btnRatio" class="btn-ratio" onclick="toggleAspectRatio()">Zachowaj proporcje (1. zdjęcie)</button>
+                <span id="ratioInfo" class="hint-text"></span>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Podpisy zdjęć</legend>
+            <div class="form-group">
+                <label><input type="checkbox" id="chk_numbering" checked onchange="toggleNumbering()"> Numeruj zdjęcia</label>
+            </div>
+            <div class="form-group">
+                <label>Tekst podpisu pod zdjęciem:</label>
+                <input type="text" id="caption" value="Fotografia nr." oninput="updatePreview()">
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Marginesy</legend>
+            <div class="form-row">
+                <label><input type="radio" name="margin" id="margin_normal" checked onchange="updatePreview()"> Normalne (2,5 cm)</label>
+                <label><input type="radio" name="margin" id="margin_narrow" onchange="updatePreview()"> Wąskie (1,27 cm)</label>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Tabela</legend>
+            <div class="form-row">
+                <button type="button" id="btnTableToggle" class="btn-toggle" onclick="toggleTable()">Wstaw do tabeli</button>
+                <span id="tableStatusText" class="hint-text">Wyłączona</span>
+            </div>
+            <div id="tableSettingsPanel" class="sub-panel hidden">
+                <div class="form-row" style="justify-content: space-between;">
+                    <span style="font-size:0.85rem; font-weight:600;">Liczba kolumn: <strong id="colsCountLabel">2</strong> / 5</span>
+                    <div class="form-row">
+                        <button type="button" id="btnRemoveCol" onclick="changeTableCols(-1)">- Usuń kolumnę</button>
+                        <button type="button" id="btnAddCol" onclick="changeTableCols(1)">+ Dodaj kolumnę</button>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <label>
+                        <input type="checkbox" id="table_borders" checked onchange="updatePreview()">
+                        Widoczne obramowanie tabeli
+                    </label>
+                </div>
+                <div class="hint-text">
+                    Kolumna 1 zawiera zdjęcia i ma szerokość dopasowaną do zdjęcia. Pozostałe kolumny automatycznie dzielą resztę szerokości strony. Wiersze generują się automatycznie.
+                </div>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Strona tytułowa, nagłówek i numeracja stron</legend>
+            <div class="form-group">
+                <label><input type="checkbox" id="has_title_page" onchange="toggleTitlePage()"> Dodaj stronę tytułową (domyślnie pusta, bez nagłówka)</label>
+                <div id="titlePageOptions" class="sub-panel hidden">
+                    <label><input type="checkbox" id="title_page_num" onchange="updatePreview()"> Numeruj stronę tytułową</label>
+                </div>
+            </div>
+            <div class="form-group">
+                <label><input type="checkbox" id="header_enabled" onchange="toggleHeader()"> Dodaj nagłówek na stronach z obrazami (wyśrodkowany)</label>
+                <div id="headerOptions" class="sub-panel hidden">
+                    <input type="text" id="header_text" placeholder="Wpisz treść nagłówka..." oninput="updatePreview()">
+                </div>
+            </div>
+            <div class="form-group">
+                <label><input type="checkbox" id="page_num_enabled" onchange="togglePageNum()"> Numerowanie stron</label>
+                <div id="pageNumOptions" class="sub-panel hidden">
+                    <div class="form-row">
+                        <label><input type="radio" name="page_align" value="left" onchange="updatePreview()"> Lewo</label>
+                        <label><input type="radio" name="page_align" value="center" onchange="updatePreview()"> Środek</label>
+                        <label><input type="radio" name="page_align" value="right" checked onchange="updatePreview()"> Prawo</label>
+                    </div>
+                </div>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend>Podział pliku</legend>
+            <div class="form-group">
+                <label><input type="checkbox" id="split" onchange="toggleSplit()"> Podziel dokument</label>
+            </div>
+            <div class="form-group">
+                <label>Liczba zdjęć na plik:</label>
+                <input type="number" id="max_images" value="50" min="1" disabled>
+            </div>
+        </fieldset>
+
+        <button type="button" class="btn-generate" onclick="startGenerate()">Generuj</button>
+    </div>
+
+    <div class="preview-pane">
+        <div class="preview-toolbar">
+            <span>Podgląd dokumentu A4 w czasie rzeczywistym</span>
+            <label style="font-weight:normal;">Powiększenie:
+                <select id="zoomSelect" onchange="changeZoom()" style="width:auto; padding:2px 6px;">
+                    <option value="0.45">45%</option>
+                    <option value="0.56" selected>56%</option>
+                    <option value="0.70">70%</option>
+                    <option value="0.85">85%</option>
+                </select>
+            </label>
+        </div>
+        <div class="pages-wrapper" id="pagesWrapper"></div>
+    </div>
+
+    <script>
+        let backend = null;
+        let useTable = false;
+        let tableCols = 2;
+        let keepAspectRatio = false;
+        let imageRatio = null;
+
+        window.addEventListener("DOMContentLoaded", function() {
+            updateTableButtons();
+            updatePreview();
+            if (typeof QWebChannel !== "undefined" && typeof qt !== "undefined") {
+                new QWebChannel(qt.webChannelTransport, function(channel) {
+                    backend = channel.objects.backend;
+                    backend.get_initial_paths(function(pathsStr) {
+                        let paths = JSON.parse(pathsStr);
+                        document.getElementById('input_dir').value = paths.input;
+                        document.getElementById('output_dir').value = paths.output;
+                    });
+                });
+            }
+        });
+
+        function browseInput() {
+            if (!backend) return;
+            backend.browse_input(function(path) {
+                if (path) {
+                    document.getElementById('input_dir').value = path;
+                    if (keepAspectRatio) {
+                        fetchFirstImageRatio(true);
+                    }
+                }
+            });
+        }
+
+        function browseOutput() {
+            if (!backend) return;
+            backend.browse_output(function(path) {
+                if (path) document.getElementById('output_dir').value = path;
+            });
+        }
+
+        function toggleAspectRatio() {
+            keepAspectRatio = !keepAspectRatio;
+            const btn = document.getElementById('btnRatio');
+            const info = document.getElementById('ratioInfo');
+            if (keepAspectRatio) {
+                btn.classList.add('active');
+                fetchFirstImageRatio(true);
+            } else {
+                btn.classList.remove('active');
+                imageRatio = null;
+                info.innerText = '';
+            }
+        }
+
+        function fetchFirstImageRatio(adjustHeightNow) {
+            if (!backend) return;
+            const dir = document.getElementById('input_dir').value;
+            backend.get_first_image_ratio(dir, function(resStr) {
+                const res = JSON.parse(resStr);
+                const btn = document.getElementById('btnRatio');
+                const info = document.getElementById('ratioInfo');
+                if (res.ok) {
+                    imageRatio = res.ratio;
+                    info.innerText = `${res.filename} (${res.width_px}×${res.height_px} px)`;
+                    if (adjustHeightNow) {
+                        const w = parseFloat(document.getElementById('width').value) || 18;
+                        document.getElementById('height').value = (w / imageRatio).toFixed(2);
+                        updatePreview();
+                    }
+                } else {
+                    keepAspectRatio = false;
+                    imageRatio = null;
+                    btn.classList.remove('active');
+                    info.innerText = '';
+                    alert(res.error);
+                }
+            });
+        }
+
+        function onWidthInput() {
+            if (keepAspectRatio && imageRatio) {
+                const w = parseFloat(document.getElementById('width').value);
+                if (w > 0) {
+                    document.getElementById('height').value = (w / imageRatio).toFixed(2);
+                }
+            }
+            updatePreview();
+        }
+
+        function onHeightInput() {
+            if (keepAspectRatio && imageRatio) {
+                const h = parseFloat(document.getElementById('height').value);
+                if (h > 0) {
+                    document.getElementById('width').value = (h * imageRatio).toFixed(2);
+                }
+            }
+            updatePreview();
+        }
+
+        function toggleNumbering() {
+            let enabled = document.getElementById('chk_numbering').checked;
+            document.getElementById('caption').disabled = !enabled;
+            updatePreview();
+        }
+
+        function toggleSplit() {
+            let enabled = document.getElementById('split').checked;
+            document.getElementById('max_images').disabled = !enabled;
+        }
+
+        function toggleTable() {
+            useTable = !useTable;
+            const btn = document.getElementById('btnTableToggle');
+            const panel = document.getElementById('tableSettingsPanel');
+            const status = document.getElementById('tableStatusText');
+
+            if (useTable) {
+                btn.classList.add('active');
+                panel.classList.remove('hidden');
+                status.innerText = 'Aktywna';
+            } else {
+                btn.classList.remove('active');
+                panel.classList.add('hidden');
+                status.innerText = 'Wyłączona';
+            }
+            updateTableButtons();
+            updatePreview();
+        }
+
+        function changeTableCols(delta) {
+            tableCols = Math.max(1, Math.min(5, tableCols + delta));
+            updateTableButtons();
+            updatePreview();
+        }
+
+        function updateTableButtons() {
+            document.getElementById('colsCountLabel').innerText = tableCols;
+            document.getElementById('btnRemoveCol').disabled = (tableCols <= 1);
+            document.getElementById('btnAddCol').disabled = (tableCols >= 5);
+        }
+
+        function toggleTitlePage() {
+            const enabled = document.getElementById('has_title_page').checked;
+            document.getElementById('titlePageOptions').classList.toggle('hidden', !enabled);
+            updatePreview();
+        }
+
+        function toggleHeader() {
+            const enabled = document.getElementById('header_enabled').checked;
+            document.getElementById('headerOptions').classList.toggle('hidden', !enabled);
+            updatePreview();
+        }
+
+        function togglePageNum() {
+            const enabled = document.getElementById('page_num_enabled').checked;
+            document.getElementById('pageNumOptions').classList.toggle('hidden', !enabled);
+            updatePreview();
+        }
+
+        function getSelectedPageAlign() {
+            const radios = document.getElementsByName('page_align');
+            for (const r of radios) {
+                if (r.checked) return r.value;
+            }
+            return 'right';
+        }
+
+        function changeZoom() {
+            const zoomVal = document.getElementById('zoomSelect').value;
+            document.querySelectorAll('.a4-page').forEach(el => {
+                el.style.zoom = zoomVal;
+            });
+        }
+
+        function buildA4Page(pageNumber, isTitlePage, options) {
+            const container = document.createElement('div');
+            container.className = 'page-container';
+
+            const lbl = document.createElement('div');
+            lbl.className = 'page-label';
+            lbl.innerText = isTitlePage ? `Strona ${pageNumber} (Tytułowa)` : `Strona ${pageNumber} (Materiał poglądowy)`;
+            container.appendChild(lbl);
+
+            const page = document.createElement('div');
+            page.className = 'a4-page';
+            page.style.padding = options.marginCm + 'cm';
+            page.style.zoom = document.getElementById('zoomSelect').value;
+
+            const headerDiv = document.createElement('div');
+            headerDiv.className = 'a4-header';
+            if (!isTitlePage && options.headerEnabled && options.headerText.trim() !== '') {
+                headerDiv.innerText = options.headerText;
+            }
+            page.appendChild(headerDiv);
+
+            const bodyDiv = document.createElement('div');
+            bodyDiv.className = 'a4-body';
+
+            if (isTitlePage) {
+                bodyDiv.style.alignItems = 'center';
+                bodyDiv.style.justifyContent = 'center';
+                bodyDiv.innerHTML = '<span style="color:#9ca3af; font-size:0.95rem;">[Pusta strona tytułowa]</span>';
+            } else {
+                const caption1 = options.captionText ? `${options.captionText} 1` : '1';
+                const caption2 = options.captionText ? `${options.captionText} 2` : '2';
+
+                if (options.useTable) {
+                    const usableWidthCm = 21.0 - (2 * options.marginCm);
+                    const col0WidthCm = Math.min(options.widthCm + 0.2, usableWidthCm);
+                    const remainingCm = Math.max(usableWidthCm - col0WidthCm, 0);
+                    const otherColCm = options.tableCols > 1 ? (remainingCm / (options.tableCols - 1)) : 0;
+
+                    const tableEl = document.createElement('div');
+                    tableEl.className = options.tableBorders ? 'mock-table bordered' : 'mock-table';
+
+                    for (let r = 1; r <= 2; r++) {
+                        const rowEl = document.createElement('div');
+                        rowEl.className = 'mock-row';
+
+                        const cell0 = document.createElement('div');
+                        cell0.className = 'mock-cell';
+                        cell0.style.width = col0WidthCm + 'cm';
+                        cell0.innerHTML = `
+                            <div class="mock-image-box" style="width:${options.widthCm}cm; height:${options.heightCm}cm;">
+                                [Zdjęcie ${r}: ${options.widthCm} × ${options.heightCm} cm]
+                            </div>
+                            ${options.numbering ? `<p class="mock-caption">${r === 1 ? caption1 : caption2}</p>` : ''}
+							`;
+                        rowEl.appendChild(cell0);
+
+                        for (let c = 2; c <= options.tableCols; c++) {
+                            const cellOther = document.createElement('div');
+                            cellOther.className = 'mock-cell';
+                            cellOther.style.width = otherColCm + 'cm';
+                            cellOther.innerHTML = `<div class="mock-cell-placeholder">Kol. ${c}</div>`;
+                            rowEl.appendChild(cellOther);
+                        }
+
+                        tableEl.appendChild(rowEl);
+                    }
+                    bodyDiv.appendChild(tableEl);
+                } else {
+                    for (let i = 1; i <= 2; i++) {
+                        const imgBox = document.createElement('div');
+                        imgBox.className = 'mock-image-box';
+                        imgBox.style.width = options.widthCm + 'cm';
+                        imgBox.style.height = options.heightCm + 'cm';
+                        imgBox.innerText = `[Zdjęcie ${i}: ${options.widthCm} × ${options.heightCm} cm]`;
+                        bodyDiv.appendChild(imgBox);
+
+                        if (options.numbering) {
+                            const capP = document.createElement('p');
+                            capP.className = 'mock-caption';
+                            capP.innerText = i === 1 ? caption1 : caption2;
+                            bodyDiv.appendChild(capP);
+                        }
+                    }
+                }
+            }
+            page.appendChild(bodyDiv);
+
+            const footerDiv = document.createElement('div');
+            footerDiv.className = 'a4-footer';
+            footerDiv.style.textAlign = options.pageNumAlign;
+
+            const showNumOnThisPage = isTitlePage
+                ? (options.pageNumEnabled && options.titlePageNumEnabled)
+                : options.pageNumEnabled;
+
+            if (showNumOnThisPage) {
+                footerDiv.innerText = String(pageNumber);
+            }
+            page.appendChild(footerDiv);
+
+            container.appendChild(page);
+            return container;
+        }
+
+        function updatePreview() {
+            const options = {
+                widthCm: parseFloat(document.getElementById('width').value) || 10,
+                heightCm: parseFloat(document.getElementById('height').value) || 6,
+                marginCm: document.getElementById('margin_normal').checked ? 2.5 : 1.27,
+                numbering: document.getElementById('chk_numbering').checked,
+                captionText: document.getElementById('caption').value,
+                useTable: useTable,
+                tableCols: tableCols,
+                tableBorders: document.getElementById('table_borders').checked,
+                hasTitlePage: document.getElementById('has_title_page').checked,
+                titlePageNumEnabled: document.getElementById('title_page_num').checked,
+                headerEnabled: document.getElementById('header_enabled').checked,
+                headerText: document.getElementById('header_text').value,
+                pageNumEnabled: document.getElementById('page_num_enabled').checked,
+                pageNumAlign: getSelectedPageAlign()
+            };
+
+            const wrapper = document.getElementById('pagesWrapper');
+            wrapper.innerHTML = '';
+
+            if (options.hasTitlePage) {
+                wrapper.appendChild(buildA4Page(1, true, options));
+                wrapper.appendChild(buildA4Page(2, false, options));
+            } else {
+                wrapper.appendChild(buildA4Page(1, false, options));
+            }
+        }
+
+        function startGenerate() {
+            if (!backend) {
+                alert("Brak połączenia z backendem Python.");
+                return;
+            }
+            const payload = {
+                input_dir: document.getElementById('input_dir').value,
+                output_dir: document.getElementById('output_dir').value,
+                split: document.getElementById('split').checked,
+                max_images: parseInt(document.getElementById('max_images').value) || 50,
+                width: parseFloat(document.getElementById('width').value) || 18,
+                height: parseFloat(document.getElementById('height').value) || 10.13,
+                caption: document.getElementById('caption').value,
+                margin_type: document.getElementById('margin_normal').checked ? "normalne" : "wąskie",
+                numbering: document.getElementById('chk_numbering').checked,
+                use_table: useTable,
+                table_cols: tableCols,
+                table_borders: document.getElementById('table_borders').checked,
+                page_num_enabled: document.getElementById('page_num_enabled').checked,
+                page_num_align: getSelectedPageAlign(),
+                header_enabled: document.getElementById('header_enabled').checked,
+                header_text: document.getElementById('header_text').value,
+                has_title_page: document.getElementById('has_title_page').checked,
+                title_page_num_enabled: document.getElementById('title_page_num').checked
+            };
+
+            backend.generate_docs_json(JSON.stringify(payload));
+        }
+    </script>
+</body>
+</html>
